@@ -3,6 +3,7 @@
 //! Endpoints
 //!   GET /hello         -> greeting + app version (so you can see each deploy change)
 //!   GET /api1          -> "This is a new API 1"
+//!   GET /whoami        -> which pod answered (shows load balancing across replicas)
 //!   GET /health/live   -> liveness:  "is the process alive?"   (Kubernetes restarts the pod if this fails)
 //!   GET /health/ready  -> readiness: "can it take traffic now?" (Kubernetes stops sending traffic if this fails)
 //!
@@ -30,12 +31,28 @@ struct AppState {
     /// Flips to true once warm-up is done, and back to false when shutting down.
     ready: Arc<AtomicBool>,
     version: String,
+    /// Container hostname. In Kubernetes this is the pod name.
+    hostname: String,
+}
+
+/// Kubernetes sets each container's hostname to its pod name.
+fn read_hostname() -> String {
+    std::env::var("HOSTNAME")
+        .ok()
+        .filter(|h| !h.is_empty())
+        .or_else(|| {
+            std::fs::read_to_string("/etc/hostname")
+                .ok()
+                .map(|h| h.trim().to_string())
+        })
+        .unwrap_or_else(|| "unknown".to_string())
 }
 
 fn app(state: AppState) -> Router {
     Router::new()
         .route("/hello", get(hello))
         .route("/api1", get(api1))
+        .route("/whoami", get(whoami))
         .route("/health/live", get(liveness))
         .route("/health/ready", get(readiness))
         .with_state(state)
@@ -50,6 +67,14 @@ async fn hello(State(state): State<AppState>) -> Json<Value> {
 
 async fn api1() -> Json<Value> {
     Json(json!({ "message": "This is a new API 1" }))
+}
+
+/// Says which pod handled the request. Call it in a loop to see traffic spread across replicas.
+async fn whoami(State(state): State<AppState>) -> Json<Value> {
+    Json(json!({
+        "pod": state.hostname,
+        "version": state.version,
+    }))
 }
 
 /// Liveness: if the process can answer at all, it is alive.
@@ -88,6 +113,7 @@ async fn main() {
     let state = AppState {
         ready: Arc::new(AtomicBool::new(false)),
         version: version.clone(),
+        hostname: read_hostname(),
     };
 
     // Simulate warm-up work (loading config, connecting to a DB, ...).
@@ -150,6 +176,7 @@ mod tests {
         AppState {
             ready: Arc::new(AtomicBool::new(ready)),
             version: "test".into(),
+            hostname: "demo-app-abc12".into(),
         }
     }
 
@@ -176,6 +203,14 @@ mod tests {
         let (status, body) = get(test_state(true), "/api1").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["message"], "This is a new API 1");
+    }
+
+    #[tokio::test]
+    async fn whoami_returns_pod_name_and_version() {
+        let (status, body) = get(test_state(true), "/whoami").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["pod"], "demo-app-abc12");
+        assert_eq!(body["version"], "test");
     }
 
     #[tokio::test]

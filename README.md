@@ -8,6 +8,7 @@ A tiny Rust (Axum) web service used to learn CI/CD with Docker, Jenkins and Argo
 |--------|-----------------|-------------------------------------|------------------------|
 | GET    | `/hello`        | `{"message":"Hello, World!","version":"…"}` | — |
 | GET    | `/api1`         | `{"message":"This is a new API 1"}` | — |
+| GET    | `/whoami`       | `{"pod":"demo-app-…","version":"…"}`: the pod that answered | — |
 | GET    | `/health/live`  | `200 {"status":"alive"}` whenever the process is running | **livenessProbe**: restart the pod if it fails |
 | GET    | `/health/ready` | `503` while warming up or shutting down, `200` when ready | **readinessProbe**: send traffic only when it passes |
 
@@ -22,7 +23,7 @@ A tiny Rust (Axum) web service used to learn CI/CD with Docker, Jenkins and Argo
 ## Run locally
 
 ```bash
-cargo test           # 6 unit tests
+cargo test           # 7 unit tests
 cargo run            # starts on http://localhost:3000
 
 curl localhost:3000/hello
