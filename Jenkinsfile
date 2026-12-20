@@ -1,5 +1,5 @@
 // CI pipeline for demo-app.
-//   git push -> Test -> Build image -> Push to localhost:5001 -> bump image tag in demo-app-manifests
+//   git push -> Test -> Build image -> Push to localhost:5001 -> bump image.tag in demo-manifests (Helm values.yaml)
 // Argo CD (next step) watches demo-app-manifests and deploys the new tag.
 
 pipeline {
@@ -68,7 +68,9 @@ pipeline {
                         git -c credential.helper="$AUTH" clone --depth 1 "$MANIFESTS_REPO_URL" manifests
                         cd manifests
 
-                        sed -i "s#image: ${REGISTRY}/demo-app:.*#image: ${IMAGE}:${TAG}#" 10-deployment.yaml
+                        # demo-manifests is a Helm chart: the image tag lives in values.yaml ("  tag: ...")
+                        sed -i -E 's#^  tag: .*#  tag: "'"$TAG"'"#' values.yaml
+                        grep -q "^  tag: \\"$TAG\\"" values.yaml || { echo "Failed to set image.tag in values.yaml"; exit 1; }
                         git --no-pager diff
 
                         if git diff --quiet; then
