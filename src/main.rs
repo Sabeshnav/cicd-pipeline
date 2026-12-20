@@ -2,6 +2,7 @@
 //!
 //! Endpoints
 //!   GET /hello         -> greeting + app version (so you can see each deploy change)
+//!   GET /api1          -> "This is a new API 1"
 //!   GET /health/live   -> liveness:  "is the process alive?"   (Kubernetes restarts the pod if this fails)
 //!   GET /health/ready  -> readiness: "can it take traffic now?" (Kubernetes stops sending traffic if this fails)
 //!
@@ -34,6 +35,7 @@ struct AppState {
 fn app(state: AppState) -> Router {
     Router::new()
         .route("/hello", get(hello))
+        .route("/api1", get(api1))
         .route("/health/live", get(liveness))
         .route("/health/ready", get(readiness))
         .with_state(state)
@@ -44,6 +46,10 @@ async fn hello(State(state): State<AppState>) -> Json<Value> {
         "message": "Hello, World!",
         "version": state.version,
     }))
+}
+
+async fn api1() -> Json<Value> {
+    Json(json!({ "message": "This is a new API 1" }))
 }
 
 /// Liveness: if the process can answer at all, it is alive.
@@ -163,6 +169,13 @@ mod tests {
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["message"], "Hello, World!");
         assert_eq!(body["version"], "test");
+    }
+
+    #[tokio::test]
+    async fn api1_returns_its_message() {
+        let (status, body) = get(test_state(true), "/api1").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["message"], "This is a new API 1");
     }
 
     #[tokio::test]
