@@ -1,0 +1,10 @@
+# Keep the build context small and avoid sending build output or git history to Docker.
+target/
+.git/
+.gitignore
+.dockerignore
+Dockerfile
+README.md
+*.md
+.vscode/
+.idea/
