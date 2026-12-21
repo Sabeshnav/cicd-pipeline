@@ -4,6 +4,7 @@
 //!   GET /hello         -> greeting + app version (so you can see each deploy change)
 //!   GET /api1          -> "This is a new API 1"
 //!   GET /whoami        -> which pod answered (shows load balancing across replicas)
+//!   GET /api3          -> "This is a new API 3"
 //!   GET /health/live   -> liveness:  "is the process alive?"   (Kubernetes restarts the pod if this fails)
 //!   GET /health/ready  -> readiness: "can it take traffic now?" (Kubernetes stops sending traffic if this fails)
 //!
@@ -53,6 +54,7 @@ fn app(state: AppState) -> Router {
         .route("/hello", get(hello))
         .route("/api1", get(api1))
         .route("/whoami", get(whoami))
+        .route("/api3", get(api3))
         .route("/health/live", get(liveness))
         .route("/health/ready", get(readiness))
         .with_state(state)
@@ -67,6 +69,10 @@ async fn hello(State(state): State<AppState>) -> Json<Value> {
 
 async fn api1() -> Json<Value> {
     Json(json!({ "message": "This is a new API 1" }))
+}
+
+async fn api3() -> Json<Value> {
+    Json(json!({ "message": "This is a new API 3" }))
 }
 
 /// Says which pod handled the request. Call it in a loop to see traffic spread across replicas.
@@ -203,6 +209,13 @@ mod tests {
         let (status, body) = get(test_state(true), "/api1").await;
         assert_eq!(status, StatusCode::OK);
         assert_eq!(body["message"], "This is a new API 1");
+    }
+
+    #[tokio::test]
+    async fn api3_returns_its_message() {
+        let (status, body) = get(test_state(true), "/api3").await;
+        assert_eq!(status, StatusCode::OK);
+        assert_eq!(body["message"], "This is a new API 3");
     }
 
     #[tokio::test]
